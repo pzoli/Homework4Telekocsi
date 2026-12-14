@@ -4,6 +4,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -13,10 +14,14 @@ import java.util.logging.Logger;
 
 import javax.persistence.EntityManager;
 import javax.persistence.Query;
+import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Expression;
+import javax.persistence.criteria.From;
 import javax.persistence.criteria.Join;
+import javax.persistence.criteria.JoinType;
+import javax.persistence.criteria.Path;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 
@@ -76,122 +81,136 @@ public abstract class BasicService<T> {
 	}
 
 	@SuppressWarnings("unchecked")
-	public List<T> findRange(int first, int pageSize, String sortField, hu.exprog.honeyweb.middle.services.SortOrder sortOrder, Map<String, Object> filters) {
-		CriteriaBuilder builder = getEm().getCriteriaBuilder();
-		CriteriaQuery<T> cq = builder.createQuery(getDomainClass());
-		Root<T> from = cq.from(getDomainClass());
+	public List<T> findRange(int first, int pageSize, String sortField,
+	        hu.exprog.honeyweb.middle.services.SortOrder sortOrder, Map<String, Object> filters) {
+	    CriteriaBuilder builder = getEm().getCriteriaBuilder();
+	    CriteriaQuery<T> cq = builder.createQuery(getDomainClass());
+	    Root<T> from = cq.from(getDomainClass());
+	    cq.select(from);
 
-		if ((filters != null) && !filters.isEmpty()) {
-			Set<Entry<String, Object>> es = filters.entrySet();
-			List<Predicate> predicateList = preparePredicates(filters, from, builder);
-			cq.select(from);
-			Predicate predicates = builder.and(predicateList.toArray(new Predicate[predicateList.size()]));
-			cq.where(predicates);
+	    // Joinok gyorsítótárazása a teljes lekérdezésen belül (filter + sort közös használata)
+	    Map<String, Join<?, ?>> joinCache = new HashMap<>();
 
-		}
-		if (sortField != null) {
-			Expression<?> x = null;
-			if (sortField.contains(".")) {
-				String fieldName = sortField.substring(0, sortField.indexOf("."));
-				String propertyName = sortField.substring(sortField.indexOf(".") + 1);
-				Optional<Join<T, ?>> joinForAlias = from.getJoins().stream().filter(j -> j.getAlias().equals(fieldName + "_" + propertyName)).findFirst();
-				if (joinForAlias.isPresent()) {
-					x = joinForAlias.get().get(propertyName);
-				} else {
-					Join<?, ?> join = from.join(fieldName);
-					join.alias(fieldName + "_" + propertyName);
-					x = join.get(propertyName);					
-				}
-			} else {
-				x = from.get(sortField);
-			}
+	    if (filters != null && !filters.isEmpty()) {
+	        List<Predicate> predicateList = preparePredicates(filters, from, builder, joinCache);
+	        if (!predicateList.isEmpty()) {
+	            cq.where(builder.and(predicateList.toArray(new Predicate[0])));
+	        }
+	    }
 
-			if (x != null) {
-				if (sortOrder.equals(hu.exprog.honeyweb.middle.services.SortOrder.ASCENDING)) {
-					cq.orderBy(builder.asc(x));
-				} else if (sortOrder.equals(hu.exprog.honeyweb.middle.services.SortOrder.DESCENDING)) {
-					cq.orderBy(builder.desc(x));
-				}
-			}
-		}
-		Query q = getEm().createQuery(cq);
-		q.setMaxResults(pageSize);
-		q.setFirstResult(first);
-		return q.getResultList();
+	    if (sortField != null && !sortField.isEmpty()) {
+	        Path<?> sortPath = resolvePath(from, sortField, joinCache, JoinType.LEFT);
+	        if (sortPath != null) {
+	            if (sortOrder == hu.exprog.honeyweb.middle.services.SortOrder.ASCENDING) {
+	                cq.orderBy(builder.asc(sortPath));
+	            } else if (sortOrder == hu.exprog.honeyweb.middle.services.SortOrder.DESCENDING) {
+	                cq.orderBy(builder.desc(sortPath));
+	            }
+	        }
+	    }
+
+	    TypedQuery<T> q = getEm().createQuery(cq);
+	    q.setMaxResults(pageSize);
+	    q.setFirstResult(first);
+	    return q.getResultList();
 	}
 
-	private List<Predicate> preparePredicates(Map<String, Object> filters, Root<T> from, CriteriaBuilder builder) {
-		List<Predicate> predicateList = new ArrayList<Predicate>();
-		SimpleDateFormat dateParser = new SimpleDateFormat("yyyy-MM-dd");
-		for (Entry<String, Object> filter : filters.entrySet()) {
-			String field = filter.getKey();
-			Expression<?> x = null;
-			if (field.contains(".")) {
-				String fieldName = field.substring(0, field.indexOf("."));
-				String propertyName = field.substring(field.indexOf(".") + 1);
+	private List<Predicate> preparePredicates(Map<String, Object> filters, Root<T> from,
+	        CriteriaBuilder builder, Map<String, Join<?, ?>> joinCache) {
+	    List<Predicate> predicateList = new ArrayList<>();
+	    SimpleDateFormat dateParser = new SimpleDateFormat("yyyy-MM-dd");
 
-				Join<?, ?> join = from.join(fieldName);
-				join.alias(fieldName + "_" + propertyName);
-				field = propertyName;
-				x = join.get(propertyName);
-			} else {
-				x = from.get(field);
-			}
+	    for (Entry<String, Object> filter : filters.entrySet()) {
+	        if (filter.getValue() == null) {
+	            continue;
+	        }
+	        String field = filter.getKey();
+	        Path<?> path = resolvePath(from, field, joinCache, JoinType.INNER);
 
-			if (x.getJavaType().equals(String.class)) {
-				x = builder.lower((Expression<String>) x);
-			}
+	        if (path != null) {
+	            Predicate predicate = null;
+	            Class<?> javaType = path.getJavaType();
 
-			if (x != null) {
-				Predicate predicate = null;
-				if (x.getJavaType().equals(String.class)) {
-					String pattern = filter.getValue() + "%";
-					pattern = pattern.toLowerCase();
-					predicate = builder.like((Expression<String>) x, pattern);
-				} else if (x.getJavaType().equals(Boolean.class)) {
-					if (((String) filter.getValue()).toLowerCase().startsWith("t")) {
-						predicate = builder.isTrue((Expression<Boolean>) x);
-					} else {
-						predicate = builder.isFalse((Expression<Boolean>) x);
-					}
-				} else if (x.getJavaType().equals(Integer.class)) {
-					predicate = builder.ge((Expression<Integer>) x, Integer.valueOf((String) filter.getValue()));
-				} else if (x.getJavaType().equals(Date.class)) {
-					try {
-						Date parsedDate = dateParser.parse((String) filter.getValue());
-						predicate = builder.equal((Expression<Date>) x, parsedDate);
-					} catch (Exception e) {
-					}
-				} else {
-					predicate = builder.equal((Expression<Object>) x, filter.getValue());
-				}
-				if (predicate != null) {
-					predicateList.add(predicate);
-				}
-			}
-		}
-		return predicateList;
+	            if (javaType.equals(String.class)) {
+	                Expression<String> lowerExpr = builder.lower(path.as(String.class));
+	                String pattern = (filter.getValue().toString() + "%").toLowerCase();
+	                predicate = builder.like(lowerExpr, pattern);
+	            } else if (javaType.equals(Boolean.class) || javaType.equals(boolean.class)) {
+	                boolean boolVal = filter.getValue().toString().toLowerCase().startsWith("t");
+	                predicate = boolVal ? builder.isTrue(path.as(Boolean.class)) : builder.isFalse(path.as(Boolean.class));
+	            } else if (javaType.equals(Integer.class) || javaType.equals(int.class)) {
+	                predicate = builder.ge(path.as(Integer.class), Integer.valueOf(filter.getValue().toString()));
+	            } else if (javaType.equals(Date.class)) {
+	                try {
+	                    Date parsedDate = dateParser.parse(filter.getValue().toString());
+	                    predicate = builder.equal(path.as(Date.class), parsedDate);
+	                } catch (Exception e) {
+	                    // Érvénytelen dátum formátum kezelése / naplózása
+	                }
+	            } else {
+	                predicate = builder.equal(path, filter.getValue());
+	            }
+
+	            if (predicate != null) {
+	                predicateList.add(predicate);
+	            }
+	        }
+	    }
+	    return predicateList;
 	}
 
+	/**
+	 * Felold egy tetszőleges mélységű pontozott útvonalat (pl. "almak.erett.szin"),
+	 * és újrahasznosítja a már létrehozott joinokat.
+	 */
+	private Path<?> resolvePath(Root<T> root, String fieldPath, Map<String, Join<?, ?>> joinCache, JoinType joinType) {
+	    String[] parts = fieldPath.split("\\.");
+	    From<?, ?> currentFrom = root;
+	    StringBuilder pathBuilder = new StringBuilder();
+
+	    // Az utolsó elem előtti összes szegmensen végigjoinolunk
+	    for (int i = 0; i < parts.length - 1; i++) {
+	        String segment = parts[i];
+	        if (i > 0) {
+	            pathBuilder.append(".");
+	        }
+	        pathBuilder.append(segment);
+	        String currentKey = pathBuilder.toString();
+
+	        Join<?, ?> join = joinCache.get(currentKey);
+	        if (join == null) {
+	            join = currentFrom.join(segment, joinType);
+	            joinCache.put(currentKey, join);
+	        }
+	        currentFrom = join;
+	    }
+
+	    // Az utolsó elem maga a tulajdonság (Path)
+	    return currentFrom.get(parts[parts.length - 1]);
+	}
+	
 	public int count(Map<String, Object> actualFilters) {
-		CriteriaBuilder builder = getEm().getCriteriaBuilder();
-		CriteriaQuery cq = builder.createQuery();
-		Root<T> from = cq.from(getDomainClass());
-		cq.select(builder.count(from));
+	    CriteriaBuilder builder = getEm().getCriteriaBuilder();
+	    CriteriaQuery<Long> cq = builder.createQuery(Long.class);
+	    Root<T> from = cq.from(getDomainClass());
 
-		if ((actualFilters != null) && !actualFilters.isEmpty()) {
-			Set<Entry<String, Object>> es = actualFilters.entrySet();
-			List<Predicate> predicateList = preparePredicates(actualFilters, from, builder);
-			Predicate predicates = builder.and(predicateList.toArray(new Predicate[predicateList.size()]));
-			cq.where(predicates);
+	    // countDistinct biztosítja, hogy a OneToMany joinok ne sokszorozzák meg a darabszámot
+	    cq.select(builder.countDistinct(from));
 
-		}
+	    Map<String, Join<?, ?>> joinCache = new HashMap<>();
 
-		Query q = getEm().createQuery(cq);
-		int result = ((Long) q.getSingleResult()).intValue();
-		return result;
+	    if (actualFilters != null && !actualFilters.isEmpty()) {
+	        List<Predicate> predicateList = preparePredicates(actualFilters, from, builder, joinCache);
+	        if (!predicateList.isEmpty()) {
+	            cq.where(builder.and(predicateList.toArray(new Predicate[0])));
+	        }
+	    }
+
+	    TypedQuery<Long> q = getEm().createQuery(cq);
+	    Long result = q.getSingleResult();
+	    return result != null ? result.intValue() : 0;
 	}
-
+	
 	public int countByQString(Map<String, Object> actualFilters) {
 		int result = 0;
 		Query q = buildCountQuery(actualFilters);

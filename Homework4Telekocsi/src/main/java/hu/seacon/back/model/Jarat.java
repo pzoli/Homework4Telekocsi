@@ -31,13 +31,13 @@ public class Jarat {
 	private Gepjarmu gepjarmu;
 
 	@EntityFieldInfo(info = "#{msg['jaratido']}", weight = 1, required = true, editor = "select")
-	@LookupFieldInfo(keyField = "id", labelField = "idopont", detailDialogFile = "/admin/jaratido-dialog", filterField = "jaratIdoId.idopont", sortField = "jaratIdoId.idopont")
+	@LookupFieldInfo(keyField = "id", labelField = "idopont", detailDialogFile = "/admin/jaratido-dialog", filterField = "jaratIdo.idopont", sortField = "jaratIdo.idopont")
 	@ManyToOne
 	@JoinColumn(name = "jaratido")
 	private JaratIdo jaratIdo;
 
 	@EntityFieldInfo(info = "#{msg['jaratirany']}", weight = 2, required = true, editor = "select")
-	@LookupFieldInfo(keyField = "id", labelField = "honnanhova", detailDialogFile = "/admin/jaratirany-dialog", filterField = "jaratIranyId.honnan", sortField = "jaratIranyId.honnan")
+	@LookupFieldInfo(keyField = "id", labelField = "honnanhova", detailDialogFile = "/admin/jaratirany-dialog", filterField = "jaratIrany.honnan", sortField = "jaratIrany.honnan")
 	@ManyToOne
 	@JoinColumn(name = "jaratirany")
 	private JaratIrany jaratIrany;

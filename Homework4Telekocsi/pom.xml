@@ -158,13 +158,11 @@
 			<artifactId>primefaces-extensions</artifactId>
 			<version>7.0.1</version>
 		</dependency>
-
 		<dependency>
 			<groupId>org.primefaces.themes</groupId>
-			<artifactId>cupertino</artifactId>
-			<version>1.0.10</version>
+		    <artifactId>all-themes</artifactId>
+		    <version>1.0.10</version>
 		</dependency>
-
 		<dependency>
 			<groupId>org.quartz-scheduler</groupId>
 			<artifactId>quartz</artifactId>

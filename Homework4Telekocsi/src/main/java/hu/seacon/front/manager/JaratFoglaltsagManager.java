@@ -286,5 +286,9 @@ public class JaratFoglaltsagManager extends BasicManager<JaratFoglaltsag> implem
 	public void setExportFile(StreamedContent exportFile) {
 		this.exportFile = exportFile;
 	}
-
+	
+	public boolean filterByIgenyloNeveIdopont(Object value, Object filter, Locale locale) {
+		return false;
+	}
+	
 }

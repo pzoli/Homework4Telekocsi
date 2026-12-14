@@ -156,7 +156,7 @@ public abstract class BasicManager<T> {
 							if (field.isAnnotationPresent(LookupFieldInfo.class)) {
 								LookupFieldInfo lookupInfo = field.getAnnotation(LookupFieldInfo.class);
 								String sortField = StringTools.isNotBlank(lookupInfo.sortField()) ? lookupInfo.sortField() : field.getName();
-								String filterField = StringTools.isNotBlank(lookupInfo.filterField()) ? lookupInfo.filterField() : field.getName();
+								String filterField = StringTools.isNotBlank(lookupInfo.filterField()) ? (!lookupInfo.filterField().equals("#{}") ? lookupInfo.filterField():"") : field.getName();
 								initialColumns.add(new LookupColumnModel(i18nLabel, field.getName(), sortField, filterField, lookupInfo.labelField(), lookupInfo.filterFunction(), entityInfo.format()));
 							} else {
 								initialColumns.add(new ColumnModel(i18nLabel, field.getName(), field.getName(), field.getName(), entityInfo.format()));

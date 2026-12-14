@@ -5,6 +5,7 @@ import java.io.UnsupportedEncodingException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
+import java.util.Collection;
 import java.util.Optional;
 
 import javax.enterprise.context.RequestScoped;
@@ -19,6 +20,7 @@ import javax.servlet.http.HttpSession;
 import org.apache.commons.codec.binary.Base64;
 import org.jboss.security.SecurityContextAssociation;
 import org.jboss.security.SubjectInfo;
+import org.jboss.security.identity.Role;
 import org.jboss.security.identity.RoleGroup;
 
 import hu.exprog.beecomposit.back.model.SystemUser;
@@ -78,10 +80,12 @@ public class AuthBackingBean {
 
 	public String getPrincipalRoles() {
 		SubjectInfo info = SecurityContextAssociation.getSecurityContext().getSubjectInfo();
-		RoleGroup roles = info.getRoles();
 		String result = null;
-		if (roles != null) {
-			result = roles.getRoles().toString();
+		if (info.getRoles()!=null) {
+			Collection<Role> roles = info.getRoles().getRoles();
+			if (roles != null) {
+				result = roles.toString();
+			}
 		}
 		return result;
 	}

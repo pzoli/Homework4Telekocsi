@@ -37,7 +37,7 @@
 					rendered="#{managerBean.checkSaveRight()}" disabled="#{!managerBean.checkEditableRights(u)}" icon="ui-icon-pencil" />
 			</p:column>
 			<p:columns value="#{managerBean.columns}" var="column"
-				resizable="true" columnIndexVar="colIndex"
+				resizable="true" columnIndexVar="colIndex" filterFunction="#{column.filterFunction}"
 				sortBy="#{u[column.sortField]}" filterBy="#{u[column.filterField]}">
 				<f:facet name="header">
 					<h:outputText value="#{column.header}" />

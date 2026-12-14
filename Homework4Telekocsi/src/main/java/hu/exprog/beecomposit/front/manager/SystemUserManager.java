@@ -252,7 +252,7 @@ public class SystemUserManager extends BasicManager<SystemUser> implements Seria
 	@Override
 	public boolean checkEditableRights(SystemUser entity) throws ActionAccessDeniedException {
 		Usergroup developer = userGroupService.findUserRoleGroup("ROLE_DEVELOPER");
-		return !entity.getUsergroup().equals(developer) || authBackingBean.checkDeveloperRights();
+		return !(entity.getUsergroup() != null && entity.getUsergroup().equals(developer)) || authBackingBean.checkDeveloperRights();
 	}
 
 	@Override

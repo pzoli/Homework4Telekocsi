@@ -24,7 +24,7 @@ public class JaratFoglaltsag {
 	private Date igenyfogadasDatuma;
 
 	@EntityFieldInfo(info="#{msg['jaratigeny']}", weight=2, required=true, editor="select")
-	@LookupFieldInfo(keyField="id",labelField="igenyloNeveIdopont",detailDialogFile="/admin/jaratigeny-dialog")
+	@LookupFieldInfo(keyField="id", labelField="igenyloNeveIdopont", filterField = "jaratIgeny.jarat.jaratAzonosito", filterFunction = "#{jaratFoglaltsagManager.filterByIgenyloNeveIdopont}", detailDialogFile="/admin/jaratigeny-dialog")
 	@ManyToOne
 	@JoinColumn(name = "jaratigeny")
 	private JaratIgeny jaratIgeny;

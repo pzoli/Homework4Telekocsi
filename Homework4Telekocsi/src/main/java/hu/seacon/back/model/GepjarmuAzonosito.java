@@ -20,12 +20,12 @@ public class GepjarmuAzonosito {
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	private Long id;
 	@EntityFieldInfo(info = "#{msg['azonositoTipus']}", weight = 1, required = true, editor = "select")
-	@LookupFieldInfo(keyField = "id", labelField = "azonositoTipusNev", service="AzonositoTipusService", detailDialogFile = "/admin/azonositotipus-dialog")
+	@LookupFieldInfo(keyField = "id", labelField = "azonositoTipusNev", filterField = "azonositoTipus.azonositoTipusNev", service="AzonositoTipusService", detailDialogFile = "/admin/azonositotipus-dialog")
 	@ManyToOne
 	@JoinColumn(name = "azonositotipus")
 	private AzonositoTipus azonositoTipus;
 	@EntityFieldInfo(info = "#{msg['gepjarmu']}", weight = 2, required = true, editor = "select")
-	@LookupFieldInfo(keyField = "id", labelField = "belsoAzonosito", service="GepjarmuService", detailDialogFile = "/admin/gepjarmu-dialog")
+	@LookupFieldInfo(keyField = "id", labelField = "belsoAzonosito", filterField = "gepjarmu.belsoAzonosito", service="GepjarmuService", detailDialogFile = "/admin/gepjarmu-dialog")
 	@ManyToOne
 	@JoinColumn(name = "gepjarmu")
 	private Gepjarmu gepjarmu;
